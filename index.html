@@ -1,1 +1,103 @@
-placeholder
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRAVEWELL</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/sound.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Title -->
+  <section id="title-screen" class="screen active">
+    <div class="title-box">
+      <div class="title-kicker">A descent in three floors</div>
+      <h1 class="game-title">GRAVEWELL</h1>
+      <p class="title-sub">The well keeps what it takes.</p>
+      <div class="title-buttons">
+        <button id="btn-new" class="btn big">New Descent <span>[Enter]</span></button>
+        <button id="btn-continue" class="btn big hidden">Continue <span>[C]</span></button>
+        <button id="btn-help" class="btn">How to Play</button>
+        <div class="title-toggles">
+          <button id="btn-sound-title" class="btn small">Sound: ON</button>
+        </div>
+      </div>
+      <p class="title-note">Dark fantasy dungeon crawl. Three floors, turn-based limb combat, blood circles, a hidden dark route, five classes, three endings, and One Chance mode.</p>
+    </div>
+  </section>
+
+  <!-- Class select -->
+  <section id="select-screen" class="screen">
+    <div class="select-wrap">
+      <h2 class="screen-title">Choose Your Doom</h2>
+      <p class="screen-sub">The well takes all who enter. Some carry a blade. Some carry a prayer.</p>
+      <div id="class-grid" class="class-grid"></div>
+      <div class="select-foot">
+        <button id="btn-back-title" class="btn">Back [Esc]</button>
+        <div class="mode-row">
+          <span class="mode-label">Mode</span>
+          <button id="btn-mode-descent" class="btn small on">Descent</button>
+          <button id="btn-mode-chance" class="btn small">One Chance</button>
+        </div>
+        <span id="mode-note" class="mode-note"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game -->
+  <section id="game-screen" class="screen">
+    <canvas id="canvas"></canvas>
+    <div id="hub">
+      <div class="hub-left">
+        <div id="hub-class"></div>
+        <div class="bar-wrap"><stan class="bar-label">HP</stan><div class="bar"><i id="hub-hp"></i></div><span id="hub-hp-txt"></span></div>
+        <div class="bar-wrap"><stan class="bar-label">Feet</stan><div class="bar"><i id="hub-feet"></i></div><span id="hub-feet-txt"></span></div>
+        <div class="bar-wrap"><stan class="bar-label">Tether</span><div class="bar"><i id="hub-torch"></i></div><span id="hub-torch-txt"></span></div>
+      </div>
+      <div class="hub-right">
+        <div id="hub-floor"></div>
+        <div id="hub-stats"></div>
+      </div>
+    </div>
+    <div id="hub-right"></div>
+    <div id="toast"></div>
+    <div id="combat-banner"></div>
+    <div id="combat-ui"></div>
+    <div id="death-ui"></div>
+    <div id="status-line"></div>
+  </section>
+
+  <!-- End -->
+  <section id="end-screen" class="screen">
+    <div class="end-box">
+      <h2 id="end-title"></h2>
+      <p id="end-sub" class="end-sub"></p>
+      <div id="end-stats"></div>
+      <div class="row-buttons">
+        <button id="btn-again" class="btn big">Return to the Title [Enter]</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Help -->
+  <div id="help-modal" class="modal hidden">
+    <div class="modal-card">
+      <div id="help-body"></div>
+      <div class="modal-foot"><button id="btn-close-help" class="btn big">Close [Esc] [Enter]</button></div>
+    </div>
+  </div>
+
+  <!-- Sound -->
+  <div id="sound-ui"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/dungeon.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
