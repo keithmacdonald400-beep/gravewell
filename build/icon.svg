@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="tile" cx="50%" cy="34%" r="82%">
+      <stop offset="0" stop-color="#2c2b33"/>
+      <stop offset="0.55" stop-color="#19181d"/>
+      <stop offset="1" stop-color="#0c0c0f"/>
+    </radialGradient>
+    <radialGradient id="pit" cx="50%" cy="70%" r="70%">
+      <stop offset="0" stop-color="#43150c"/>
+      <stop offset="0.32" stop-color="#1d0907"/>
+      <stop offset="0.62" stop-color="#090505"/>
+      <stop offset="1" stop-color="#020202"/>
+    </radialGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe89c"/>
+      <stop offset="0.35" stop-color="#ffb23e"/>
+      <stop offset="0.72" stop-color="#e8541c"/>
+      <stop offset="1" stop-color="#a5250f"/>
+    </linearGradient>
+    <linearGradient id="flameCore" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8d2"/>
+      <stop offset="0.5" stop-color="#ffd35a"/>
+      <stop offset="1" stop-color="#ff9a2e"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="42%" r="72%">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.6"/>
+    </radialGradient>
+    <filter id="blur18" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="blur9" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <clipPath id="pitClip"><circle cx="256" cy="258" r="131"/></clipPath>
+    <clipPath id="barClip"><circle cx="256" cy="258" r="197"/></clipPath>
+  </defs>
+
+  <!-- tile -->
+  <rect x="0" y="0" width="512" height="512" rx="92" fill="url(#tile)"/>
+
+  <!-- pit -->
+  <circle cx="256" cy="258" r="136" fill="url(#pit)"/>
+
+  <!-- ember light -->
+  <g clip-path="url(#pitClip)">
+    <ellipse cx="256" cy="322" rx="86" ry="52" fill="#ff6a22" opacity="0.5" filter="url(#blur18)"/>
+    <ellipse cx="256" cy="330" rx="46" ry="26" fill="#ffc45a" opacity="0.5" filter="url(#blur9)"/>
+
+    <!-- flame -->
+    <path d="M256 206 C262 234 288 256 294 292 C300 322 284 350 256 354 C228 350 212 322 218 292 C224 256 250 234 256 206 Z" fill="url(#flame)"/>
+    <path d="M256 262 C262 280 278 296 280 318 C282 338 270 350 256 352 C242 350 230 338 232 318 C234 296 250 280 256 262 Z" fill="url(#flameCore)"/>
+    <circle cx="228" cy="242" r="4" fill="#ffb03e" opacity="0.9"/>
+    <circle cx="288" cy="228" r="3" fill="#ff9a2e" opacity="0.8"/>
+  </g>
+
+  <!-- inner rim shadow -->
+  <circle cx="256" cy="258" r="134" fill="none" stroke="#000000" stroke-width="10" opacity="0.55"/>
+
+  <!-- stone ring -->
+  <g stroke="#0c0c10" stroke-width="7" stroke-linejoin="round">
+    <path d="M210.2 66.3 254.1 57.1 296.5 65.1 282.2 133.2 254.8 133.5 226.4 133.9Z" fill="#5c5c68"/>
+    <path d="M317.7 64.3 358.3 79.4 391.9 106.8 341.9 162.4 318.3 149.2 295 135.5Z" fill="#4d4d58"/>
+    <path d="M403.3 122.2 425.5 158.2 447.1 197.8 378.2 219.5 369.2 191.4 350.2 171.2Z" fill="#63636f"/>
+    <path d="M446.4 214.4 447.5 261.2 446.7 300.2 387.9 287.2 391.4 260.3 387.7 227.9Z" fill="#484852"/>
+    <path d="M443.8 314.5 427.5 358.2 397.8 393.4 349.3 347.1 369.4 324.2 379.5 295.2Z" fill="#565661"/>
+    <path d="M388.7 404.5 350.3 427.9 314.2 446.9 293.9 381.2 318.1 369.8 342.5 353.5Z" fill="#51515c"/>
+    <path d="M299.6 458 254.4 460.8 210.2 457.5 226 388.4 254.9 393.8 284.5 388.7Z" fill="#5e5e6a"/>
+    <path d="M197 448.4 160.5 429.6 120.3 403.9 163.1 357.8 191.4 374 215.7 388.2Z" fill="#4a4a55"/>
+    <path d="M112.8 390.4 84.5 353.7 69.5 315.2 128.2 297.2 136.9 324.5 157.8 348.8Z" fill="#60606c"/>
+    <path d="M60.9 302.2 56.7 261.7 61.1 213.2 122.7 227.4 115.8 260.6 122.6 288.2Z" fill="#464650"/>
+    <path d="M63.2 201.9 79.6 158.2 108.1 122.2 156 166.2 140.3 192.6 125.7 220Z" fill="#585863"/>
+    <path d="M119 109.1 155.2 79.3 199 63.8 218.7 131.1 189.4 139.9 166.4 160.7Z" fill="#4f4f5a"/>
+  </g>
+  <circle cx="256" cy="258" r="204" fill="none" stroke="#08080b" stroke-width="9" opacity="0.9"/>
+  <circle cx="256" cy="258" r="131" fill="none" stroke="#070709" stroke-width="9" opacity="0.9"/>
+
+  <!-- iron bars -->
+  <g clip-path="url(#barClip)">
+    <g stroke-linecap="round" fill="none">
+      <path d="M150 116 L362 400" stroke="#140c0b" stroke-width="38"/>
+      <path d="M362 116 L150 400" stroke="#140c0b" stroke-width="38"/>
+      <path d="M150 116 L362 400" stroke="#4d2a1e" stroke-width="25"/>
+      <path d="M362 116 L150 400" stroke="#4d2a1e" stroke-width="25"/>
+      <path d="M144 112 L356 396" stroke="#8a5136" stroke-width="6" opacity="0.7"/>
+      <path d="M368 112 L156 396" stroke="#8a5136" stroke-width="6" opacity="0.7"/>
+      <path d="M157 122 L369 406" stroke="#2a1611" stroke-width="6" opacity="0.8"/>
+      <path d="M355 122 L143 406" stroke="#2a1611" stroke-width="6" opacity="0.8"/>
+    </g>
+    <g fill="#2a1611" stroke="#8a5136" stroke-width="2">
+      <circle cx="180" cy="156" r="6"/>
+      <circle cx="332" cy="360" r="6"/>
+      <circle cx="332" cy="156" r="6"/>
+      <circle cx="180" cy="360" r="6"/>
+    </g>
+  </g>
+
+  <!-- vignette and tile edge -->
+  <rect x="0" y="0" width="512" height="512" rx="92" fill="url(#vignette)"/>
+  <rect x="6" y="6" width="500" height="500" rx="87" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.06"/>
+</svg>

@@ -1,0 +1,65 @@
+{
+  "name": "gravewell",
+  "productName": "Gravewell",
+  "version": "1.0.0",
+  "description": "Gravewell - a dark fantasy dungeon crawl.",
+  "author": "Gravewell",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "icon": "node scripts/make-icon.mjs",
+    "start": "electron .",
+    "dist:win": "node scripts/make-icon.mjs && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "sharp": "0.35.6"
+  },
+  "build": {
+    "appId": "com.gravewell.game",
+    "productName": "Gravewell",
+    "copyright": "Copyright (c) 2026 Gravewell",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "index.html",
+      "css/**/*",
+      "js/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Gravewell",
+      "uninstallDisplayName": "Gravewell",
+      "runAfterFinish": true
+    }
+  }
+}
