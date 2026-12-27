@@ -15,6 +15,14 @@ FILES = {
     "js/main.js": "73c44c4c4c11e1250c18c627f3a3c907f35f4609",
 }
 
+PATCH_FILE = os.path.join(".github", "parts_patch.py")
+PATCHES = {}
+if os.path.exists(PATCH_FILE):
+    _ns = {}
+    with open(PATCH_FILE, "r", encoding="utf-8") as _handle:
+        exec(compile(_handle.read(), PATCH_FILE, "exec"), _ns)
+    PATCHES = _ns.get("PATCHES", {})
+
 
 def git_sha(data):
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
@@ -36,6 +44,18 @@ for path, want in FILES.items():
         print("BAD BASE64", path, exc)
         ok_all = False
         continue
+    bad_patch = False
+    for old, new in PATCHES.get(path, []):
+        ob = old.encode("utf-8")
+        nb = new.encode("utf-8")
+        if raw.count(ob) != 1:
+            print("PATCH FAIL", path, repr(old), "count", raw.count(ob))
+            bad_patch = True
+            break
+        raw = raw.replace(ob, nb)
+    if bad_patch:
+        ok_all = False
+        continue
     got = git_sha(raw)
     if got != want:
         print("SHA MISMATCH", path, got, "want", want)
@@ -50,7 +70,11 @@ for path, want in FILES.items():
 
 if ok_all:
     shutil.rmtree(".parts", ignore_errors=True)
-    for helper in [".github/assemble_parts.py", ".github/workflows/assemble-parts.yml"]:
+    for helper in [
+        ".github/assemble_parts.py",
+        ".github/workflows/assemble-parts.yml",
+        ".github/parts_patch.py",
+    ]:
         try:
             os.remove(helper)
         except FileNotFoundError:
