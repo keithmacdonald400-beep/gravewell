@@ -35,10 +35,6 @@ PART_FIX = {
         8: [
             (b"c.coins = 1 }", b"c.coins = 1; }"),
         ],
-        29: [
-            (b"ry * 0.74, 0, 0, Math.PI * 2); ctx.fill();", b"ry * 0.74, 0, 0, Math.PI * 2); ctx.stroke();"),
-            (b"* 2 / 5;\n  ", b"* 2 / 5;\n   "),
-        ],
     },
     "js/main.js": {
         6: [
