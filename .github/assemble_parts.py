@@ -1,0 +1,61 @@
+import base64
+import glob
+import hashlib
+import os
+import shutil
+import sys
+
+FILES = {
+    "css/style.css": "0034e184165145abec52b304271bc6d6871c548c",
+    "js/data.js": "b3f8d2377f8e76db7040db0b0cf877ec2494af8a",
+    "js/sound.js": "82b05bd1734ecf87753810ddb7808ef0efe6eb50",
+    "js/dungeon.js": "a8f33dd479c462a9a2a7d343ce1c876208dd3709",
+    "js/scene.js": "9c30bced3b9d29b2a12f66ea52281df1ee9717ce",
+    "js/combat.js": "4e739430ead729ea665f907e1ba6b82ebde73d4f",
+    "js/main.js": "73c44c4c4c11e1250c18c627f3a3c907f35f4609",
+}
+
+
+def git_sha(data):
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+ok_all = True
+for path, want in FILES.items():
+    key = path.replace("/", "_")
+    part_dir = os.path.join(".parts", key)
+    names = sorted(glob.glob(os.path.join(part_dir, "[0-9][0-9].txt")))
+    if not names:
+        print("MISSING parts for", path)
+        ok_all = False
+        continue
+    text = "".join(open(n, "r", encoding="ascii").read().strip() for n in names)
+    try:
+        raw = base64.b64decode(text, validate=True)
+    except Exception as exc:
+        print("BAD BASE64", path, exc)
+        ok_all = False
+        continue
+    got = git_sha(raw)
+    if got != want:
+        print("SHA MISMATCH", path, got, "want", want)
+        ok_all = False
+        continue
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(raw)
+    print("WROTE", path, len(raw), "bytes", got, "from", len(names), "parts")
+
+if ok_all:
+    shutil.rmtree(".parts", ignore_errors=True)
+    for helper in [".github/assemble_parts.py", ".github/workflows/assemble-parts.yml"]:
+        try:
+            os.remove(helper)
+        except FileNotFoundError:
+            pass
+    print("ALL FILES OK - parts and helpers removed")
+else:
+    print("NOT ALL FILES READY - nothing removed")
+    sys.exit(1)
