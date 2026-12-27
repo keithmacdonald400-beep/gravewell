@@ -21,6 +21,9 @@
     "appId": "com.gravewell.game",
     "productName": "Gravewell",
     "copyright": "Copyright (c) 2026 Gravewell",
+    "electronLanguages": [
+      "en-US"
+    ],
     "directories": {
       "output": "dist",
       "buildResources": "build"
