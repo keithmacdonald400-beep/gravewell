@@ -18,12 +18,14 @@ FILES = {
 PATCH_FILE = os.path.join(".github", "parts_patch.py")
 PATCHES = {}
 PART_FIX = {}
+PART_FIX_B64 = {}
 if os.path.exists(PATCH_FILE):
     _ns = {}
     with open(PATCH_FILE, "r", encoding="utf-8") as _handle:
         exec(compile(_handle.read(), PATCH_FILE, "exec"), _ns)
     PATCHES = _ns.get("PATCHES", {})
     PART_FIX = _ns.get("PART_FIX", {})
+    PART_FIX_B64 = _ns.get("PART_FIX_B64", {})
 
 
 def git_sha(data):
@@ -41,6 +43,24 @@ for path, want in FILES.items():
         continue
     parts = [open(n, "r", encoding="ascii").read().strip() for n in names]
     bad_fix = False
+    for idx, edits in PART_FIX_B64.get(path, {}).items():
+        if idx >= len(parts):
+            print("PART FIX B64 OUT OF RANGE", path, idx)
+            bad_fix = True
+            break
+        seg = parts[idx]
+        for old, new in edits:
+            if seg.count(old) != 1:
+                print("PART FIX B64 FAIL", path, idx, repr(old[:36]), seg.count(old))
+                bad_fix = True
+                break
+            seg = seg.replace(old, new)
+        if bad_fix:
+            break
+        parts[idx] = seg
+    if bad_fix:
+        ok_all = False
+        continue
     for idx, edits in PART_FIX.get(path, {}).items():
         if idx >= len(parts):
             print("PART FIX OUT OF RANGE", path, idx)
