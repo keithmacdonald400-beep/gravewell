@@ -1,0 +1,4 @@
+/* GRAVEWELL — sound styles.
+   The Sound module needs no styling of its own: the Sound: ON/OFF buttons use the game's .btn classes.
+   Any sound-only class added later must start with .snd-. */
+.snd-hidden { display: none !important; }

@@ -32,72 +32,95 @@
   <!-- Class select -->
   <section id="select-screen" class="screen">
     <div class="select-wrap">
-      <h2 class="screen-title">Choose Your Doom</h2>
-      <p class="screen-sub">The well takes all who enter. Some carry a blade. Some carry a prayer.</p>
-      <div id="class-grid" class="class-grid"></div>
-      <div class="select-foot">
-        <button id="btn-back-title" class="btn">Back [Esc]</button>
-        <div class="mode-row">
-          <span class="mode-label">Mode</span>
-          <button id="btn-mode-descent" class="btn small on">Descent</button>
-          <button id="btn-mode-chance" class="btn small">One Chance</button>
-        </div>
-        <span id="mode-note" class="mode-note"></span>
+      <h2 class="screen-title">Choose Your Descent</h2>
+      <div id="class-cards"></div>
+      <div class="row-buttons">
+        <button id="btn-select-back" class="btn">Back <span>[Esc]</span></button>
       </div>
+    </div>
+  </section>
+
+  <!-- Intro -->
+  <section id="intro-screen" class="screen">
+    <div class="intro-box">
+      <div id="intro-text"></div>
+      <div class="row-buttons">
+        <button id="btn-begin" class="btn big">Enter the Gravewell <span>[Enter]</span></button>
+        <button id="btn-intro-back" class="btn">Back <span>[Esc]</span></button>
+        <button id="btn-mode" class="btn">Mode: Descent</button>
+      </div>
+      <p class="intro-mode dim" id="intro-mode-note"></p>
     </div>
   </section>
 
   <!-- Game -->
   <section id="game-screen" class="screen">
-    <canvas id="canvas"></canvas>
-    <div id="hub">
-      <div class="hub-left">
-        <div id="hub-class"></div>
-        <div class="bar-wrap"><stan class="bar-label">HP</stan><div class="bar"><i id="hub-hp"></i></div><span id="hub-hp-txt"></span></div>
-        <div class="bar-wrap"><stan class="bar-label">Feet</stan><div class="bar"><i id="hub-feet"></i></div><span id="hub-feet-txt"></span></div>
-        <div class="bar-wrap"><stan class="bar-label">Tether</span><div class="bar"><i id="hub-torch"></i></div><span id="hub-torch-txt"></span></div>
+    <header id="topbar">
+      <div id="floor-label">The Gaol</div>
+      <div id="top-right">
+        <span id="coin-tag" class="tag gold">Coins 0</span>
+        <button class="btn small" id="btn-pack">Pack [I]</button>
+        <button class="btn small" id="btn-talk">Talk [T]</button>
+        <button class="btn small" id="btn-help-game">Help</button>
+        <button class="btn small" id="btn-sound-game">Sound: ON</button>
+        <button class="btn small" id="btn-menu">Menu [Esc]</button>
       </div>
-      <div class="hub-right">
-        <div id="hub-floor"></div>
-        <div id="hub-stats"></div>
+    </header>
+    <div id="game-wrap">
+      <div id="view-wrap">
+        <canvas id="map-canvas" width="960" height="600"></canvas>
+        <div id="toast" class="hidden"></div>
+        <div id="prompt-bar" class="hidden"></div>
+      </div>
+      <aside id="party-panel">
+        <div id="torch-block"></div>
+        <div id="party-list"></div>
+        <div id="panel-help">
+          <b>WASD</b>&nbsp;move · <b>E</b>&nbsp;use · <b>I</b>&nbsp;pack · <b>T</b>&nbsp;talk · <b>H</b>&nbsp;help · <b>Esc</b>&nbsp;menu<br>
+          Fights start when you walk into a foe.
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Combat -->
+  <section id="combat-screen" class="screen">
+    <div id="combat-wrap">
+      <div id="scene-box">
+        <canvas id="battle-canvas" width="960" height="400"></canvas>
+        <div id="party-row"></div>
+      </div>
+      <div id="enemy-row"></div>
+      <div id="combat-log"></div>
+      <div id="order-bar"></div>
+      <div id="combat-bottom">
+        <div id="coin-box" class="hidden"></div>
+        <div id="combat-prompt"></div>
+        <div id="action-bar"></div>
       </div>
     </div>
-    <div id="hub-right"></div>
-    <div id="toast"></div>
-    <div id="combat-banner"></div>
-    <div id="combat-ui"></div>
-    <div id="death-ui"></div>
-    <div id="status-line"></div>
   </section>
 
   <!-- End -->
   <section id="end-screen" class="screen">
     <div class="end-box">
       <h2 id="end-title"></h2>
-      <p id="end-sub" class="end-sub"></p>
+      <p id="end-text"></p>
       <div id="end-stats"></div>
       <div class="row-buttons">
-        <button id="btn-again" class="btn big">Return to the Title [Enter]</button>
+        <button id="btn-again" class="btn">Return to the Title <span>[Enter]</span></button>
       </div>
     </div>
   </section>
 
-  <!-- Help -->
-  <div id="help-modal" class="modal hidden">
-    <div class="modal-card">
-      <div id="help-body"></div>
-      <div class="modal-foot"><button id="btn-close-help" class="btn big">Close [Esc] [Enter]</button></div>
-    </div>
-  </div>
-
-  <!-- Sound -->
-  <div id="sound-ui"></div>
+  <div id="modal-root" class="hidden"><div id="modal-box"></div></div>
 </div>
-<script src="js/data.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/dungeon.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/combat.js"></script>
-<script src="js/main.js"></script>
+
+<script src="js/data.js"><\/script>
+<script src="js/sound.js"><\/script>
+<script src="js/dungeon.js"><\/script>
+<script src="js/scene.js"><\/script>
+<script src="js/combat.js"><\/script>
+<script src="js/main.js"><\/script>
 </body>
 </html>
