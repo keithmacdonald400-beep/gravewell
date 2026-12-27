@@ -17,11 +17,13 @@ FILES = {
 
 PATCH_FILE = os.path.join(".github", "parts_patch.py")
 PATCHES = {}
+PART_FIX = {}
 if os.path.exists(PATCH_FILE):
     _ns = {}
     with open(PATCH_FILE, "r", encoding="utf-8") as _handle:
         exec(compile(_handle.read(), PATCH_FILE, "exec"), _ns)
     PATCHES = _ns.get("PATCHES", {})
+    PART_FIX = _ns.get("PART_FIX", {})
 
 
 def git_sha(data):
@@ -37,23 +39,49 @@ for path, want in FILES.items():
         print("MISSING parts for", path)
         ok_all = False
         continue
-    text = "".join(open(n, "r", encoding="ascii").read().strip() for n in names)
+    parts = [open(n, "r", encoding="ascii").read().strip() for n in names]
+    bad_fix = False
+    for idx, edits in PART_FIX.get(path, {}).items():
+        if idx >= len(parts):
+            print("PART FIX OUT OF RANGE", path, idx)
+            bad_fix = True
+            break
+        seg = parts[idx]
+        pad = (-len(seg)) % 4
+        try:
+            raw_seg = base64.b64decode(seg + "=" * pad, validate=True)
+        except Exception as exc:
+            print("PART FIX BAD BASE64", path, idx, exc)
+            bad_fix = True
+            break
+        for old, new in edits:
+            if raw_seg.count(old) != 1:
+                print("PART FIX FAIL", path, idx, old, raw_seg.count(old))
+                bad_fix = True
+                break
+            raw_seg = raw_seg.replace(old, new)
+        if bad_fix:
+            break
+        parts[idx] = base64.b64encode(raw_seg).decode("ascii").rstrip("=")
+    if bad_fix:
+        ok_all = False
+        continue
+    text = "".join(parts)
     try:
         raw = base64.b64decode(text, validate=True)
     except Exception as exc:
         print("BAD BASE64", path, exc)
         ok_all = False
         continue
-    bad_patch = False
     for old, new in PATCHES.get(path, []):
         ob = old.encode("utf-8")
         nb = new.encode("utf-8")
         if raw.count(ob) != 1:
             print("PATCH FAIL", path, repr(old), "count", raw.count(ob))
-            bad_patch = True
+            bad_fix = True
             break
         raw = raw.replace(ob, nb)
-    if bad_patch:
+    if bad_fix:
         ok_all = False
         continue
     got = git_sha(raw)
