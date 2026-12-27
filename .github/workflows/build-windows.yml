@@ -54,6 +54,66 @@ jobs:
             dist/*.zip
           if-no-files-found: error
 
+      - name: Smoke test installer on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = (Resolve-Path "dist\Gravewell-Setup-*.exe").Path
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\Gravewell"
+          $exe = Join-Path $dir "Gravewell.exe"
+          $uninstaller = Join-Path $dir "Uninstall Gravewell.exe"
+          $desktopLink = Join-Path ([Environment]::GetFolderPath("Desktop")) "Gravewell.lnk"
+          $startLink = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Gravewell.lnk"
+          $uninstallRoot = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+
+          function Get-GravewellEntry {
+            Get-ChildItem $uninstallRoot -ErrorAction SilentlyContinue |
+              ForEach-Object { Get-ItemProperty $_.PSPath } |
+              Where-Object { $_.DisplayName -eq "Gravewell" }
+          }
+
+          Write-Host "Installing $setup"
+          $installer = Start-Process -FilePath $setup -ArgumentList "/S", "/currentuser" -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "Installer exit code: $($installer.ExitCode)" }
+          for ($i = 0; $i -lt 20 -and -not (Test-Path $exe); $i++) { Start-Sleep -Seconds 1 }
+
+          foreach ($file in @($exe, $uninstaller, $desktopLink, $startLink)) {
+            if (-not (Test-Path $file)) { throw "Missing after install: $file" }
+            Write-Host "OK exists: $file"
+          }
+
+          $entry = Get-GravewellEntry
+          if (-not $entry) { throw "No Gravewell entry in Apps & Features" }
+          Write-Host "OK uninstall entry: $($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher)"
+
+          Write-Host "Launching the game"
+          $game = Start-Process -FilePath $exe -PassThru
+          $title = ""
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 1
+            if ($game.HasExited) { throw "Gravewell.exe exited early (code $($game.ExitCode))" }
+            $game.Refresh()
+            $title = $game.MainWindowTitle
+            if ($title -eq "GRAVEWELL") { break }
+          }
+          if ($title -ne "GRAVEWELL") { throw "Game window did not show the title screen (window title: '$title')" }
+          Write-Host "OK game window shows: $title"
+          Get-Process -Name "Gravewell" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+
+          Write-Host "Uninstalling"
+          Start-Process -FilePath $uninstaller -ArgumentList "/currentuser", "/S", "_?=$dir" -Wait | Out-Null
+          $left = @()
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 1
+            $left = @($dir, $desktopLink, $startLink) | Where-Object { Test-Path $_ }
+            $entry = Get-GravewellEntry
+            if (-not $left -and -not $entry) { break }
+          }
+          if ($left) { throw "Left behind after uninstall: $($left -join ', ')" }
+          if ($entry) { throw "Gravewell is still listed in Apps & Features after uninstall" }
+          Write-Host "OK uninstalled: folder, shortcuts and Apps & Features entry are gone"
+
       - name: Publish GitHub Release
         shell: pwsh
         env:
@@ -78,6 +138,11 @@ jobs:
           Press F11 in the game to switch between windowed and full screen.
           "@
             gh release create $tag --target $env:GITHUB_SHA --title "Gravewell $version" --notes $notes
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          else {
+            # Keep the tag on the commit these files were built from.
+            gh api "repos/$env:GITHUB_REPOSITORY/git/refs/tags/$tag" -X PATCH -f sha="$env:GITHUB_SHA" -F force=true | Out-Null
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
           gh release upload $tag $files --clobber
