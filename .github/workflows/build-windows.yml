@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "package.json"
+      - "package-lock.json"
       - "scripts/**"
       - "electron/**"
       - "build/**"
@@ -32,9 +33,10 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: "npm"
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Make Windows icon
         run: node scripts/make-icon.mjs
@@ -44,6 +46,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # When the secrets are not set they are empty, and electron-builder
+          # treats an empty CSC_LINK as "no certificate": the build stays unsigned.
+          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
+
+      - name: Check update files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-ChildItem dist | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+          if (-not (Test-Path "dist\latest.yml")) {
+            throw "dist\latest.yml is missing. The installed game needs it to find updates."
+          }
 
       - name: Keep build files as workflow artifact
         uses: actions/upload-artifact@v5
@@ -52,19 +67,29 @@ jobs:
           path: |
             dist/*.exe
             dist/*.zip
-          if-no-files-found: error
+            dist/latest.yml
+            dist/*.blockmap
+          if-no-files-found: warning
 
   smoke:
     needs: build
     runs-on: windows-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
       - name: Download build files
         uses: actions/download-artifact@v6
         with:
           name: gravewell-windows
           path: dist
 
-      - name: Install, launch and uninstall the game
+      - name: Install, play, restart and uninstall the game
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -75,11 +100,45 @@ jobs:
           $desktopLink = Join-Path ([Environment]::GetFolderPath("Desktop")) "Gravewell.lnk"
           $startLink = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Gravewell.lnk"
           $uninstallRoot = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $saveCheck = Join-Path $env:GITHUB_WORKSPACE "scripts\smoke-save-check.mjs"
 
           function Get-GravewellEntry {
             Get-ChildItem $uninstallRoot -ErrorAction SilentlyContinue |
               ForEach-Object { Get-ItemProperty $_.PSPath } |
               Where-Object { $_.DisplayName -eq "Gravewell" }
+          }
+
+          # Wait for the game window and check that the title screen is shown.
+          function Wait-GameWindow($proc, $label) {
+            $title = ""
+            $handle = 0
+            for ($i = 0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              if ($proc.HasExited) { throw "Gravewell.exe exited early ($label, code $($proc.ExitCode))" }
+              $proc.Refresh()
+              $title = $proc.MainWindowTitle
+              $handle = $proc.MainWindowHandle
+              if ($title -eq "GRAVEWELL") { break }
+            }
+            if ($title -ne "GRAVEWELL") { throw "Game window did not show the title screen ($label, title: '$title', window handle: $handle)" }
+            Write-Host "OK game window shows: $title ($label)"
+          }
+
+          # Drive the game page over the debugging port: start a run and save, or load the save.
+          function Invoke-SaveCheck($port, $phase) {
+            & node $saveCheck $port $phase
+            if ($LASTEXITCODE -ne 0) { throw "Save check '$phase' failed with exit code $LASTEXITCODE" }
+          }
+
+          # Close the game window normally first so the browser writes its save to disk.
+          function Stop-Game($proc, $label) {
+            if ($proc -and -not $proc.HasExited) {
+              $null = $proc.CloseMainWindow()
+              if (-not $proc.WaitForExit(10000)) { Write-Host "Window did not close in time ($label); stopping the process" }
+            }
+            Get-Process -Name "Gravewell" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            for ($i = 0; $i -lt 15 -and (Get-Process -Name "Gravewell" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+            Start-Sleep -Seconds 2
           }
 
           Write-Host "Installing $setup"
@@ -97,21 +156,20 @@ jobs:
           Write-Host "OK uninstall entry: $($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher)"
 
           Write-Host "Launching the game"
-          $game = Start-Process -FilePath $exe -PassThru
-          $title = ""
-          $handle = 0
-          for ($i = 0; $i -lt 30; $i++) {
-            Start-Sleep -Seconds 1
-            if ($game.HasExited) { throw "Gravewell.exe exited early (code $($game.ExitCode))" }
-            $game.Refresh()
-            $title = $game.MainWindowTitle
-            $handle = $game.MainWindowHandle
-            if ($title -eq "GRAVEWELL") { break }
-          }
-          if ($title -ne "GRAVEWELL") { throw "Game window did not show the title screen (title: '$title', window handle: $handle)" }
-          Write-Host "OK game window shows: $title"
-          Get-Process -Name "Gravewell" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-          Start-Sleep -Seconds 2
+          $game = Start-Process -FilePath $exe -ArgumentList "--remote-debugging-port=9333", "--remote-allow-origins=*" -PassThru
+          Wait-GameWindow $game "first launch"
+
+          Write-Host "Starting a new game and checking the save"
+          Invoke-SaveCheck 9333 "save"
+          Stop-Game $game "first launch"
+
+          Write-Host "Launching the game again"
+          $game = Start-Process -FilePath $exe -ArgumentList "--remote-debugging-port=9334", "--remote-allow-origins=*" -PassThru
+          Wait-GameWindow $game "second launch"
+
+          Write-Host "Checking the saved game loads with Continue"
+          Invoke-SaveCheck 9334 "verify"
+          Stop-Game $game "second launch"
 
           Write-Host "Uninstalling"
           Start-Process -FilePath $uninstaller -ArgumentList "/currentuser", "/S" | Out-Null
@@ -149,22 +207,24 @@ jobs:
           tag="v$version"
           ls -l dist
 
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            cat > release-notes.md <<EOF
-          Gravewell $version for Windows (64-bit).
+          for f in dist/Gravewell-Setup-*.exe dist/Gravewell-*-win-x64.zip dist/latest.yml; do
+            if [ ! -f "$f" ]; then
+              echo "Missing release file: $f" >&2
+              exit 1
+            fi
+          done
 
-          Files:
-          - Gravewell-Setup-$version.exe: the installer. It unpacks the game, adds a desktop shortcut and a Start menu shortcut, and adds an uninstaller. To uninstall, open Settings > Apps > Installed apps > Gravewell > Uninstall, or run "Uninstall Gravewell.exe" in the game folder.
-          - Gravewell-$version-win-x64.zip: the same game as plain files. Unzip it and run Gravewell.exe.
+          node scripts/release-notes.mjs > release-notes.md
 
-          This build is not code-signed. If Windows SmartScreen says "Windows protected your PC", click More info, then Run anyway.
-
-          Press F11 in the game to switch between windowed and full screen.
-          EOF
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Gravewell $version" --notes-file release-notes.md
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "Gravewell $version" --notes-file release-notes.md --latest
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Gravewell $version" --notes-file release-notes.md --latest
           fi
 
           # Keep the tag on the commit these files were built from.
           gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -X PATCH -f sha="$GITHUB_SHA" -F force=true >/dev/null
 
-          gh release upload "$tag" dist/*.exe dist/*.zip --clobber
+          shopt -s nullglob
+          files=(dist/*.exe dist/*.zip dist/latest.yml dist/*.blockmap)
+          gh release upload "$tag" "${files[@]}" --clobber

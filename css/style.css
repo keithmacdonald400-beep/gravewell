@@ -59,6 +59,9 @@ b { color: var(--bone); font-weight: 700; }
 .title-sub { font-family: Georgia, serif; font-style: italic; color: var(--red-hi); margin: 2px 0 32px 0; font-size: 19px; }
 .title-buttons { display: flex; flex-direction: column; gap: 12px; align-items: center; margin-bottom: 28px; }
 .title-note { color: var(--dim); font-size: 12px; max-width: 470px; margin: 0 auto; }
+.title-download { margin: 16px 0 0 0; font-size: 12px; letter-spacing: 1px; }
+.title-download a { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+.title-download a:hover, .title-download a:focus-visible { color: var(--bone); text-decoration-color: var(--red-hi); outline: none; }
 
 .btn {
   background: #0d0c0c;
