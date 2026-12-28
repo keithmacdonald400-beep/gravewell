@@ -2,6 +2,14 @@
 
 Notable changes to Gravewell, newest first.
 
+## 1.2.1 - 2026-12-28
+
+### Changed
+
+- Bosses now watch for you like other monsters. A boss holds its room and shows the way it faces. It wakes when it sees you ahead or when you come within 2 tiles, turns to you, shows a red ! and strikes a moment later. It does not chase you: step out of its sight and out of range and it settles again.
+- A foe that spots you right next to it now gives you a short moment before its first blow.
+- Foes no longer step onto a tile where another foe stands.
+
 ## 1.2.0 - 2026-12-28
 
 ### Added

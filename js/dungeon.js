@@ -948,20 +948,23 @@ const Dungeon = (() => {
         if (boss) {
           ctx.fillStyle = 'rgba(214,96,44,' + (0.5 + 0.3 * Math.sin(time / 260)).toFixed(2) + ')';
           ctx.fillRect(cx - 18, sy - 8, 36, 2);
-        } else drawFoeCues(ctx, e, cx, sy, time);
+        }
+        drawFoeCues(ctx, e, cx, sy, time);
         break;
       }
       default: break;
     }
   }
 
-  /* Marks on a walking foe: a pale chevron for the way it faces, a gold ring while it turns toward
-   * a hero it sensed, and a red ! while it hunts. */
+  /* Marks on a foe: a pale chevron for the way it faces, a gold ring while it turns toward a hero
+   * it sensed, and a red ! while it hunts. A boss token is bigger, so its marks sit higher. */
   function drawFoeCues(ctx, e, cx, sy, time) {
     if (e.face === undefined) return;
     const f = FOE_DIRS[e.face] || FOE_DIRS[0];
+    const lift = e.type === 'boss' ? 22 : 0;
+    const cy = sy + TILE / 2 - lift;
     ctx.save();
-    ctx.translate(cx + f[0] * 14, sy + TILE / 2 + f[1] * 14);
+    ctx.translate(cx + f[0] * 14, cy + f[1] * 14);
     ctx.rotate(Math.atan2(f[1], f[0]));
     ctx.fillStyle = 'rgba(233,228,214,0.34)';
     ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-3, -4); ctx.lineTo(-3, 4); ctx.closePath(); ctx.fill();
@@ -969,13 +972,13 @@ const Dungeon = (() => {
     if (e.mode === 'hunt') {
       const bob = Math.sin(time / 220) * 1.5;
       ctx.fillStyle = 'rgba(0,0,0,0.75)';
-      ctx.fillRect(cx - 2.5, sy - 11 + bob, 5, 12);
+      ctx.fillRect(cx - 2.5, sy - 11 - lift + bob, 5, 12);
       ctx.fillStyle = '#ff6a4a';
-      ctx.fillRect(cx - 1.5, sy - 12 + bob, 3, 7);
-      ctx.fillRect(cx - 1.5, sy - 2 + bob, 3, 3);
+      ctx.fillRect(cx - 1.5, sy - 12 - lift + bob, 3, 7);
+      ctx.fillRect(cx - 1.5, sy - 2 - lift + bob, 3, 3);
     } else if (e.mode === 'turning') {
       const p = Math.max(0, Math.min(1, e.turnP || 0));
-      const ty = sy - 8;
+      const ty = sy - 8 - lift;
       ctx.save();
       ctx.strokeStyle = 'rgba(0,0,0,0.78)'; ctx.lineWidth = 3.2;
       ctx.beginPath(); ctx.arc(cx, ty, 7.5, 0, Math.PI * 2); ctx.stroke();
