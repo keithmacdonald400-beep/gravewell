@@ -2,4 +2,3 @@
 node_modules/
 dist/
 build/icon.ico
-package-lock.json
