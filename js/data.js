@@ -20,7 +20,9 @@ const REROLL_COST = 1;        // coins for one reroll of a search die
 /* Foe awareness. Distances are in tiles (the larger of the row and column gap). */
 const FOE_SIGHT = 6;          // a foe sees the hero up to this many tiles ahead, in a 90-degree cone in front of it
 const FOE_SENSE = 2;          // a foe senses the hero this many tiles away, from any side
-const FOE_TURN_MS = 1000;     // ms a foe needs to turn around toward a hero it sensed behind its back
+const FOE_TURN_MS = 500;      // ms a foe needs to turn around toward a hero it sensed behind its back
+const FOE_ALERT_MS = 70;      // ms a foe waits after it sees the hero, or finishes turning, before it hunts
+const FOE_BOSS_WAKE_MS = 160; // ms a boss waits after it notices the hero before it strikes
 const FOE_CHASE_MS = 340;     // ms to walk one tile while hunting the hero
 const FOE_DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];   // facing order: up, down, left, right
 
@@ -726,7 +728,7 @@ const HELP_HTML = `
   <p>Use <b>WASD</b> or the <b>arrow keys</b>. Walk into a foe to start a fight. <b>E</b> interacts with what is next to you. <b>I</b> opens your pack. <b>T</b> talks to a follower. <b>H</b> opens this help. <b>Esc</b> opens the menu.</p>
   <h4>Foes</h4>
   <p>A foe walks its post, and it watches. Each foe faces a direction, shown by a small pale arrow. A foe <b>sees you up to 6 tiles ahead</b> in a 90-degree cone in front of it, when no wall blocks the view. It also <b>senses you within 2 tiles</b> from any side. Outside the cone, a foe more than 2 tiles away does not know you are there.</p>
-  <p>When a foe senses you behind its back, it stops and turns around slowly: a gold ring fills while it turns. Step out of range before the ring is full and it loses you. A foe that sees you, or finishes turning toward you, shows a red <b>!</b> and <b>hunts you</b>: it follows you through the castle and attacks soon after it reaches you. A hunting foe does not give up until you reach the castle yard. Floor I starts in the yard outside the Gaol: no foe waits there and none can enter it. After you flee a fight, foes are dazed for a moment, so you can run.</p>
+  <p>When a foe senses you behind its back, it stops and turns around quickly: a gold ring fills while it turns. Step out of range before the ring is full and it loses you. A foe that sees you, or finishes turning toward you, shows a red <b>!</b> and <b>hunts you</b>: it follows you through the castle and attacks soon after it reaches you. A hunting foe does not give up until you reach the castle yard. Floor I starts in the yard outside the Gaol: no foe waits there and none can enter it. After you flee a fight, foes are dazed for a moment, so you can run.</p>
   <p>A <b>boss</b> does not walk a post: it holds its room, and it shows the way it faces too. It wakes when it sees you or when you come within 2 tiles. It turns to you, shows a red <b>!</b> and strikes a moment later; it never chases. Step out of its sight and out of range and it settles again.</p>
   <h4>Darkness, light and insanity</h4>
   <p>A lit torch gives you a wide ring of light for 150 steps. Without a torch you only see a few steps ahead. <b>In darkness your insanity grows slowly: every 6 steps in the dark costs 1 mind.</b> Braziers, god statues and Ember Altars give light, so the dark near them does not touch you. Light a new Pitch Torch from your pack when yours burns out.</p>
