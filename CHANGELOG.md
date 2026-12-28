@@ -2,6 +2,13 @@
 
 Notable changes to Gravewell, newest first.
 
+## 1.2.2 - 2026-12-28
+
+### Changed
+
+- The walking dead no longer fight on as a bare torso. A ghoul, a drowned pilgrim or a skeleton dies when it has lost both its head and both arms. Take the head first and the second arm you sever brings it down; take both arms first and the head brings it down. Cutting its torso to zero still kills it, and a headless foe with one arm left still fights with that arm.
+- The help text now states this rule. It also no longer says a hound without a head can tackle: destroying a hound's head kills it.
+
 ## 1.2.1 - 2026-12-28
 
 ### Changed
