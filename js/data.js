@@ -17,6 +17,13 @@ const LIMB_LEG = 28;          // limb health of a hero's legs
 const BROKEN_AT = 0.95;       // insanity at which a hero is Broken
 const REROLL_COST = 1;        // coins for one reroll of a search die
 
+/* Foe awareness. Distances are in tiles (the larger of the row and column gap). */
+const FOE_SIGHT = 6;          // a foe sees the hero up to this many tiles ahead, in a 90-degree cone in front of it
+const FOE_SENSE = 2;          // a foe senses the hero this many tiles away, from any side
+const FOE_TURN_MS = 1000;     // ms a foe needs to turn around toward a hero it sensed behind its back
+const FOE_CHASE_MS = 340;     // ms to walk one tile while hunting the hero
+const FOE_DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];   // facing order: up, down, left, right
+
 /* Fever: a wound that festers. One fight round and one tick every FEVER_STEPS map steps. */
 const FEVER_MAX = 8;             // fever level that kills a hero
 const FEVER_STEPS = 12;          // map steps between fever ticks
@@ -563,8 +570,8 @@ const ENEMIES = {
 /* Floors. statue = the god of this floor's statue. */
 const FLOORS = [
   {
-    name: 'The Gaol', sub: 'Floor I', seed: 7701, rooms: 6, relic: 0, statue: 'vharn',
-    intro: 'Cold stone and iron bars. The old jailers never left. Some still walk their rounds with rusted blades in hand. The dead keep watch in the cells, and a hound hunts in the dark between the braziers.',
+    name: 'The Gaol', sub: 'Floor I', seed: 7701, rooms: 6, relic: 0, statue: 'vharn', outdoorName: 'The Castle Yard',
+    intro: 'Night falls over the Gaol. The Ember Altar still burns in the yard before the gate. Inside, cold stone and iron bars: the old jailers never left. Some still walk their rounds with rusted blades in hand, and a hound hunts in the dark between the braziers.',
     enemies: ['gaol_skeleton', 'cell_ghoul', 'crazed_turnkey', 'kennel_hound', 'gaol_skeleton', 'crazed_turnkey'],
     boss: 'gatekeeper', hiddenBoss: 'confessor', loops: 2, npc: 'mara', chests: 3, crates: 4, barrels: 3, weaponRacks: 1, armorRacks: 1, braziers: 2,
     chestPool: ['meat', 'bread', 'poultice', 'bandage', 'laudanum', 'torch', 'blade2'],
@@ -717,6 +724,9 @@ const HELP_HTML = `
   <p><b>One Chance.</b> On the intro screen you can switch the run to One Chance (press <b>M</b> there, or click the mode button). In One Chance the game never saves. Beds still heal and altars still rest, but death ends the run for good.</p>
   <h4>Moving</h4>
   <p>Use <b>WASD</b> or the <b>arrow keys</b>. Walk into a foe to start a fight. <b>E</b> interacts with what is next to you. <b>I</b> opens your pack. <b>T</b> talks to a follower. <b>H</b> opens this help. <b>Esc</b> opens the menu.</p>
+  <h4>Foes</h4>
+  <p>A foe walks its post, and it watches. Each foe faces a direction, shown by a small pale arrow. A foe <b>sees you up to 6 tiles ahead</b> in a 90-degree cone in front of it, when no wall blocks the view. It also <b>senses you within 2 tiles</b> from any side. Outside the cone, a foe more than 2 tiles away does not know you are there.</p>
+  <p>When a foe senses you behind its back, it stops and turns around slowly: a gold ring fills while it turns. Step out of range before the ring is full and it loses you. A foe that sees you, or finishes turning toward you, shows a red <b>!</b> and <b>hunts you</b>: it follows you through the castle and attacks as soon as it reaches you. A hunting foe does not give up until you reach the castle yard. Floor I starts in the yard outside the Gaol: no foe waits there and none can enter it. After you flee a fight, foes are dazed for a moment, so you can run.</p>
   <h4>Darkness, light and insanity</h4>
   <p>A lit torch gives you a wide ring of light for 150 steps. Without a torch you only see a few steps ahead. <b>In darkness your insanity grows slowly: every 6 steps in the dark costs 1 mind.</b> Braziers, god statues and Ember Altars give light, so the dark near them does not touch you. Light a new Pitch Torch from your pack when yours burns out.</p>
   <p><b>Insanity is the reverse of Mind.</b> When Mind is gone, insanity is full. It works on you a little at a time: your blows slowly weaken (up to −15% damage) and slowly you start to freeze in battle (up to a 35% chance to lose a turn). Rest, laudanum and Blood Rite bring Mind back.</p>
