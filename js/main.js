@@ -585,15 +585,16 @@ const Game = (() => {
   }
 
   /* ---------------------------------------------------------------- */
-  /* Foes: watching, slow turns and the hunt                           */
+  /* Foes: watching, turns and the hunt                                */
   /* ---------------------------------------------------------------- */
   /* A wandering foe paces around its home tile, never more than WANDER_RADIUS tiles away. It sees the
      hero FOE_SIGHT tiles ahead in a 90-degree cone when no wall blocks the view, and it senses the hero
      within FOE_SENSE tiles from any side. A foe that only senses the hero behind its back turns around
-     slowly and loses the hero if the hero leaves its sense range first. A foe that sees the hero, or
-     finishes turning, hunts the hero across the castle until it reaches the hero or the hero reaches
-     the outside yard, where no foe may go. A foe that loses the hero goes back to its home tile.
-     A boss holds its room: it wakes to fight when it sees the hero or the hero comes within reach. */
+     (a gold ring fills over FOE_TURN_MS) and loses the hero if the hero leaves its sense range first.
+     A foe that sees the hero, or finishes turning, hunts the hero across the castle until it reaches
+     the hero or the hero reaches the outside yard, where no foe may go. A foe that loses the hero goes
+     back to its home tile. A boss holds its room: it wakes to fight when it sees the hero or the hero
+     comes within reach. */
   function dirIndex(dx, dy) {
     return dy < 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;      // FOE_DIRS: up, down, left, right
   }
@@ -674,7 +675,7 @@ const Game = (() => {
           if (screen !== 'game') return;
           continue;
         }
-        if (seen || sensed) { e.mode = 'hunt'; e.face = dirIndex(dx, dy); e.paceIn = 320 + Math.random() * 80; }
+        if (seen || sensed) { e.mode = 'hunt'; e.face = dirIndex(dx, dy); e.paceIn = FOE_BOSS_WAKE_MS + Math.random() * 80; }
         continue;
       }
 
@@ -701,7 +702,7 @@ const Game = (() => {
       }
 
       /* Not hunting yet: look for the hero. */
-      if (seen) { e.mode = 'hunt'; e.turnP = 0; e.turnMs = 0; e.paceIn = Math.min(e.paceIn, 140 + Math.random() * 80); continue; }
+      if (seen) { e.mode = 'hunt'; e.turnP = 0; e.turnMs = 0; e.paceIn = Math.min(e.paceIn, FOE_ALERT_MS + Math.random() * 40); continue; }
       if (sensed) {
         const want = dirIndex(dx, dy);
         if (e.mode !== 'turning') { e.mode = 'turning'; e.turnDir = want; e.turnMs = 0; e.turnP = 0; }
@@ -709,7 +710,7 @@ const Game = (() => {
         e.turnMs += dt;
         e.turnP = Math.min(1, e.turnMs / FOE_TURN_MS);
         if (e.turnMs >= FOE_TURN_MS) {
-          e.face = e.turnDir; e.mode = 'hunt'; e.turnP = 0; e.paceIn = 150 + Math.random() * 60;
+          e.face = e.turnDir; e.mode = 'hunt'; e.turnP = 0; e.paceIn = FOE_ALERT_MS + Math.random() * 40;
         }
         continue;
       }

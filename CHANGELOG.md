@@ -2,6 +2,12 @@
 
 Notable changes to Gravewell, newest first.
 
+## 1.2.3 - 2026-12-28
+
+### Changed
+
+- Foes notice you faster. A foe that senses you behind its back now turns around in half a second instead of one second. A foe that spots you starts its hunt sooner, and a boss wakes and strikes sooner. The help text now says the foe turns around quickly.
+
 ## 1.2.2 - 2026-12-28
 
 ### Changed
