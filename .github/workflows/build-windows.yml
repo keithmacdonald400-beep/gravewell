@@ -214,6 +214,14 @@ jobs:
             fi
           done
 
+          # Never replace a version that was already released from another commit.
+          existing=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+          if [ -n "$existing" ] && [ "$existing" != "$GITHUB_SHA" ]; then
+            echo "Version $version is already released from commit $existing." >&2
+            echo "Bump the version in package.json and add a CHANGELOG.md section before you push." >&2
+            exit 1
+          fi
+
           node scripts/release-notes.mjs > release-notes.md
 
           if gh release view "$tag" >/dev/null 2>&1; then
