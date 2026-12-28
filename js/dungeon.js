@@ -4,6 +4,7 @@
 const Dungeon = (() => {
   const TILE = 36;
   const FOE_STEP_MS = 230; // how long a foe takes to step to the next tile
+  const YARD_W = 9, YARD_H = 7; // Floor I starts outside: the size of the castle yard room
   const WALL = 0, FLOOR = 1;
   const W = 46, H = 30;
   const CONTAINERS = new Set(['crate', 'barrel', 'weapon_rack', 'armor_rack']);
@@ -34,13 +35,15 @@ const Dungeon = (() => {
      * for tests and tools that call generate(fi) directly; the game always passes spawn. */
     const sp = Object.assign({ merchant: true, npc: true, circle: true }, spawn || {});
     const rnd = mulberry32(f.seed + fi * 97 + 5);
+    const yardFi = fi === 0;                 // Floor I begins outside, in the yard before the castle gate
     const tiles = new Uint8Array(W * H);
     const rooms = [];
     let tries = 0;
     while (rooms.length < f.rooms && tries < 600) {
       tries++;
-      const rw = 5 + Math.floor(rnd() * 4);
-      const rh = 4 + Math.floor(rnd() * 3);
+      let rw = 5 + Math.floor(rnd() * 4);
+      let rh = 4 + Math.floor(rnd() * 3);
+      if (yardFi && rooms.length === 0) { rw = YARD_W; rh = YARD_H; }
       const rx = 1 + Math.floor(rnd() * (W - rw - 2));
       const ry = 1 + Math.floor(rnd() * (H - rh - 2));
       const r = { x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1) };
@@ -52,10 +55,38 @@ const Dungeon = (() => {
     }
     function hcorr(x1, x2, y) { for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) tiles[y * W + x] = FLOOR; }
     function vcorr(y1, y2, x) { for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) tiles[y * W + x] = FLOOR; }
+    /* Floor I: outdoor 1 = the yard (room 0), 2 = the path from the yard to the castle gate.
+     * The gate is the first castle room tile that the path from the yard reaches. */
+    const outdoor = new Uint8Array(W * H);
+    let gate = null;
+    const inRoom = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    if (yardFi) {
+      const yr = rooms[0];
+      for (let y = yr.y; y < yr.y + yr.h; y++) for (let x = yr.x; x < yr.x + yr.w; x++) outdoor[y * W + x] = 1;
+    }
     for (let i = 1; i < rooms.length; i++) {
       const a = rooms[i - 1], b = rooms[i];
-      if (rnd() < 0.5) { hcorr(a.cx, b.cx, a.cy); vcorr(a.cy, b.cy, b.cx); }
+      const horizFirst = rnd() < 0.5;
+      if (horizFirst) { hcorr(a.cx, b.cx, a.cy); vcorr(a.cy, b.cy, b.cx); }
       else { vcorr(a.cy, b.cy, a.cx); hcorr(a.cx, b.cx, b.cy); }
+      if (yardFi && i === 1) {
+        /* Follow the chain corridor from the yard to the next room: everything before the first
+         * castle room tile is the outside path; that first room tile is the gate. */
+        const path = [];
+        const addTile = (x, y) => { const last = path[path.length - 1]; if (!last || last[0] !== x || last[1] !== y) path.push([x, y]); };
+        if (horizFirst) {
+          for (let x = Math.min(a.cx, b.cx); x <= Math.max(a.cx, b.cx); x++) addTile(x, a.cy);
+          for (let y = Math.min(a.cy, b.cy); y <= Math.max(a.cy, b.cy); y++) addTile(b.cx, y);
+        } else {
+          for (let y = Math.min(a.cy, b.cy); y <= Math.max(a.cy, b.cy); y++) addTile(a.cx, y);
+          for (let x = Math.min(a.cx, b.cx); x <= Math.max(a.cx, b.cx); x++) addTile(x, b.cy);
+        }
+        for (const [px, py] of path) {
+          if (inRoom(rooms[0], px, py)) continue;
+          if (rooms.some((r, k) => k > 0 && inRoom(r, px, py))) { if (!gate) gate = { x: px, y: py }; break; }
+          outdoor[py * W + px] = 2;
+        }
+      }
     }
     if (rooms.length > 3) {
       const a = rooms[rooms.length - 1], b = rooms[2];
@@ -70,6 +101,7 @@ const Dungeon = (() => {
     for (let made = 0, t = 0; made < (f.loops || 0) && t < 80; t++) {
       const ai = Math.floor(rnd() * rooms.length), bi = Math.floor(rnd() * rooms.length);
       if (ai === bi || linked.has(pairKey(ai, bi))) continue;
+      if (yardFi && (ai === 0 || bi === 0)) continue;      // the yard has one way in: the gate
       linked.add(pairKey(ai, bi));
       const a = rooms[ai], b = rooms[bi];
       if (rnd() < 0.5) { hcorr(a.cx, b.cx, a.cy); vcorr(a.cy, b.cy, b.cx); }
@@ -140,9 +172,14 @@ const Dungeon = (() => {
       return null;
     }
     function add(room, e, strict) {
-      /* If this room has no room left, try other rooms before giving up. A strict placement stays put. */
+      /* If this room has no room left, try other rooms before giving up. A strict placement stays put.
+       * Nothing ever falls back into the outdoor yard on Floor I. */
       let s = spot(room);
-      for (let i = 0; !strict && !s && i < 12; i++) s = spot(pick(rooms));
+      for (let i = 0; !strict && !s && i < 12; i++) {
+        const r = pick(rooms);
+        if (yardFi && r === rooms[0] && room !== rooms[0]) continue;
+        s = spot(r);
+      }
       if (!s) return null;
       e.x = s.x; e.y = s.y;
       solidTaken.add(tileKey(s.x, s.y));
@@ -248,7 +285,8 @@ const Dungeon = (() => {
       }
     }
 
-    return { fi, w: W, h: H, tiles, rooms, start, entities, name: f.name, sub: f.sub, secret };
+    return { fi, w: W, h: H, tiles, rooms, start, entities, name: f.name, sub: f.sub, secret,
+      outdoor, gate, outdoorName: f.outdoorName || null };
   }
 
   /* ---------------------------------------------------------------- */
@@ -290,6 +328,25 @@ const Dungeon = (() => {
     if (map.tiles[y * map.w + x] !== FLOOR) return false;
     for (const e of entitiesAt(map, x, y)) if (blocks(state, map.fi, e)) return false;
     return true;
+  }
+  /* True when the tile is outside the castle: the Floor I yard or the path to its gate. */
+  function isOutside(map, x, y) {
+    if (!map || !map.outdoor || x < 0 || y < 0 || x >= map.w || y >= map.h) return false;
+    return map.outdoor[y * map.w + x] > 0;
+  }
+  /* Straight line of sight between two tiles; walls and closed secret doors block it. */
+  function hasLineOfSight(map, x0, y0, x1, y1) {
+    let x = x0, y = y0;
+    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx - dy;
+    while (true) {
+      if (x === x1 && y === y1) return true;
+      if (!(x === x0 && y === y0) && map.tiles[y * map.w + x] !== FLOOR) return false;
+      const e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x += sx; }
+      if (e2 < dx) { err += dx; y += sy; }
+    }
   }
   function isInteractable(state, fi, e) {
     if (e.type === 'enemy' || e.type === 'boss' || e.type === 'brazier') return false;
@@ -341,6 +398,88 @@ const Dungeon = (() => {
 
   let darkCanvas = null, darkCtx = null;
 
+  /* A wall tile that touches outside ground is drawn as mossy outer wall. */
+  function nearOutside(map, x, y) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h) continue;
+      if (map.outdoor[ny * map.w + nx]) return true;
+    }
+    return false;
+  }
+
+  /* Outside ground: dark yard grass (kind 1) and the trodden path to the gate (kind 2). */
+  function drawOutdoorGround(ctx, sx, sy, x, y, kind) {
+    const h = hash2(x, y);
+    if (kind === 1) {
+      ctx.fillStyle = (x + y) & 1 ? '#1c2719' : '#192315';
+      ctx.fillRect(sx, sy, TILE, TILE);
+      if (h > 0.5) {
+        ctx.fillStyle = 'rgba(40,33,24,0.6)';
+        ctx.beginPath();
+        ctx.ellipse(sx + 8 + hash2(x + 5, y) * 20, sy + 8 + hash2(x, y + 9) * 20, 7 + h * 6, 4 + h * 3, h * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = h > 0.5 ? '#35492b' : '#2b3d24'; ctx.lineWidth = 1.4;
+      for (let k = 0; k < 3; k++) {
+        const gx = sx + 5 + hash2(x * 3 + k + 1, y * 7) * 26, gy = sy + 6 + hash2(x * 5, y * 3 + k + 1) * 25;
+        ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx - 2.5, gy - 5); ctx.moveTo(gx, gy); ctx.lineTo(gx + 2.5, gy - 4); ctx.stroke();
+      }
+      if (h > 0.86) { ctx.fillStyle = '#5d5647'; ctx.fillRect(sx + 8 + h * 16, sy + 22 - h * 12, 4, 3); }
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1;
+      ctx.strokeRect(sx + 0.5, sy + 0.5, TILE - 1, TILE - 1);
+    } else {
+      ctx.fillStyle = (x + y) & 1 ? '#342c21' : '#2f281e';
+      ctx.fillRect(sx, sy, TILE, TILE);
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
+      ctx.strokeRect(sx + 0.5, sy + 0.5, TILE - 1, TILE - 1);
+      for (let k = 0; k < 2; k++) {
+        const hx = hash2(x * 3 + k * 11 + 2, y), hy = hash2(x + 1, y * 5 + k * 7 + 3);
+        ctx.fillStyle = hx > 0.5 ? '#473e30' : '#3c352a';
+        ctx.beginPath(); ctx.ellipse(sx + 8 + hx * 20, sy + 8 + hy * 20, 4 + hx * 3, 3 + hy * 2, hx * 3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+      }
+    }
+  }
+
+  /* The castle gate stands on its first floor tile inside the castle. A band of iron bars sits on
+   * the outside edge of that tile, across the way in. */
+  function drawGate(ctx, map, sx, sy) {
+    const g = map.gate;
+    let ddx = 0, ddy = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = g.x + dx, ny = g.y + dy;
+      if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h) continue;
+      if (map.outdoor[ny * map.w + nx]) { ddx = -dx; ddy = -dy; break; }   // the way in, from outside to inside
+    }
+    if (!ddx && !ddy) return;
+    ctx.save();
+    ctx.translate(sx + TILE / 2, sy + TILE / 2);
+    ctx.rotate(Math.atan2(ddy, ddx));                 // the way in now points along +x
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(-TILE / 2 + 8, -TILE / 2, 3, TILE);  // threshold shadow
+    /* raised portcullis: an iron band with bars on the outside edge */
+    ctx.fillStyle = '#101116';
+    ctx.fillRect(-TILE / 2, -TILE / 2, 9, TILE);
+    ctx.strokeStyle = '#3d434d'; ctx.lineWidth = 1.6;
+    for (let yy = -TILE / 2 + 4; yy < TILE / 2; yy += 6) {
+      ctx.beginPath(); ctx.moveTo(-TILE / 2 + 1, yy); ctx.lineTo(-TILE / 2 + 8, yy); ctx.stroke();
+    }
+    ctx.strokeStyle = '#b9b29a'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(-TILE / 2 + 8.5, -TILE / 2); ctx.lineTo(-TILE / 2 + 8.5, TILE / 2); ctx.stroke();
+    /* stone jambs and ember lamps on both sides of the entrance */
+    ctx.fillStyle = '#4b4a41';
+    ctx.fillRect(-TILE / 2 - 1, -TILE / 2, 11, 8);
+    ctx.fillRect(-TILE / 2 - 1, TILE / 2 - 8, 11, 8);
+    ctx.strokeStyle = '#070606'; ctx.lineWidth = 2;
+    ctx.strokeRect(-TILE / 2 - 1, -TILE / 2, 11, 8);
+    ctx.strokeRect(-TILE / 2 - 1, TILE / 2 - 8, 11, 8);
+    ctx.fillStyle = '#f0a04a';
+    ctx.fillRect(-TILE / 2 + 3, -TILE / 2 + 2, 3, 3);
+    ctx.fillRect(-TILE / 2 + 3, TILE / 2 - 6, 3, 3);
+    ctx.restore();
+  }
+
   function draw(ctx, view) {
     const map = view.map, state = view.state, time = view.time || 0;
     const cw = ctx.canvas.width, ch = ctx.canvas.height;
@@ -360,11 +499,21 @@ const Dungeon = (() => {
     ctx.fillStyle = '#07060a';
     ctx.fillRect(0, 0, cw, ch);
 
+    /* Outside ground on Floor I: the yard and the path to the castle gate. */
+    if (map.outdoor) {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const od = map.outdoor[y * map.w + x];
+          if (od) drawOutdoorGround(ctx, x * TILE + ox, y * TILE + oy, x, y, od);
+        }
+      }
+    }
+
     /* Floors first, then walls, so the wall faces sit on top. */
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const sx = x * TILE + ox, sy = y * TILE + oy;
-        if (map.tiles[y * map.w + x] === FLOOR) {
+        if (map.tiles[y * map.w + x] === FLOOR && !(map.outdoor && map.outdoor[y * map.w + x])) {
           ctx.fillStyle = (x + y) & 1 ? pal.floor : pal.floorAlt;
           ctx.fillRect(sx, sy, TILE, TILE);
           ctx.strokeStyle = pal.grout; ctx.lineWidth = 2;
@@ -403,9 +552,12 @@ const Dungeon = (() => {
         if (map.tiles[y * map.w + x] === FLOOR) continue;
         const isSecret = map.tiles[y * map.w + x] === SECRET;
         const sx = x * TILE + ox, sy = y * TILE + oy;
-        ctx.fillStyle = pal.wallTop;
+        const ow = map.outdoor && nearOutside(map, x, y);
+        const wTop = ow ? '#37402d' : pal.wallTop, wAlt = ow ? '#2a3324' : pal.floorAlt;
+        const wFace = ow ? '#181d13' : pal.wallFace, wEdge = ow ? '#5f6a4d' : pal.wallEdge;
+        ctx.fillStyle = wTop;
         ctx.fillRect(sx, sy, TILE, TILE);
-        ctx.fillStyle = pal.floorAlt;
+        ctx.fillStyle = wAlt;
         if (hash2(x * 3, y * 5) > 0.7) ctx.fillRect(sx + 6, sy + 8, 8, 3);
         /* rough stone blocks with ink joints */
         const odd = (x + y) & 1;
@@ -419,9 +571,9 @@ const Dungeon = (() => {
         ctx.beginPath(); ctx.moveTo(sx + 3, sy + 2); ctx.lineTo(sx + TILE - 4, sy + 2); ctx.stroke();
         const belowFloor = y + 1 < map.h && map.tiles[(y + 1) * map.w + x] === FLOOR;
         if (belowFloor) {
-          ctx.fillStyle = pal.wallFace;
+          ctx.fillStyle = wFace;
           ctx.fillRect(sx, sy + TILE - 14, TILE, 14);
-          ctx.fillStyle = pal.wallEdge;
+          ctx.fillStyle = wEdge;
           ctx.fillRect(sx, sy + TILE - 14, TILE, 2);
           ctx.fillStyle = 'rgba(0,0,0,0.35)';
           ctx.fillRect(sx, sy + TILE - 8, TILE, 1);
@@ -437,6 +589,17 @@ const Dungeon = (() => {
           ctx.fillStyle = 'rgba(0,0,0,0.25)';
           ctx.fillRect(sx, sy, TILE, 3);
         }
+        /* Moss and ivy on the outer wall around the yard. */
+        if (ow) {
+          const mh = hash2(x * 5, y * 7);
+          ctx.fillStyle = 'rgba(70,96,52,0.5)';
+          ctx.fillRect(sx + 3 + mh * 14, sy + 3 + hash2(x, y * 2) * 14, 9 + mh * 6, 4);
+          if (mh > 0.5) {
+            ctx.strokeStyle = 'rgba(84,112,62,0.65)'; ctx.lineWidth = 1.6;
+            const ix = sx + 5 + mh * 22;
+            ctx.beginPath(); ctx.moveTo(ix, sy + 2); ctx.quadraticCurveTo(ix + 4, sy + 12, ix - 1, sy + 22); ctx.stroke();
+          }
+        }
         /* A secret door looks like wall, with one hairline crack and a faint draft of warm air. */
         if (isSecret) {
           ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.4;
@@ -446,6 +609,8 @@ const Dungeon = (() => {
         }
       }
     }
+
+    if (map.gate) drawGate(ctx, map, map.gate.x * TILE + ox, map.gate.y * TILE + oy);
 
     /* Entities. */
     for (const e of map.entities) {
@@ -783,10 +948,42 @@ const Dungeon = (() => {
         if (boss) {
           ctx.fillStyle = 'rgba(214,96,44,' + (0.5 + 0.3 * Math.sin(time / 260)).toFixed(2) + ')';
           ctx.fillRect(cx - 18, sy - 8, 36, 2);
-        }
+        } else drawFoeCues(ctx, e, cx, sy, time);
         break;
       }
       default: break;
+    }
+  }
+
+  /* Marks on a walking foe: a pale chevron for the way it faces, a gold ring while it turns toward
+   * a hero it sensed, and a red ! while it hunts. */
+  function drawFoeCues(ctx, e, cx, sy, time) {
+    if (e.face === undefined) return;
+    const f = FOE_DIRS[e.face] || FOE_DIRS[0];
+    ctx.save();
+    ctx.translate(cx + f[0] * 14, sy + TILE / 2 + f[1] * 14);
+    ctx.rotate(Math.atan2(f[1], f[0]));
+    ctx.fillStyle = 'rgba(233,228,214,0.34)';
+    ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-3, -4); ctx.lineTo(-3, 4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    if (e.mode === 'hunt') {
+      const bob = Math.sin(time / 220) * 1.5;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(cx - 2.5, sy - 11 + bob, 5, 12);
+      ctx.fillStyle = '#ff6a4a';
+      ctx.fillRect(cx - 1.5, sy - 12 + bob, 3, 7);
+      ctx.fillRect(cx - 1.5, sy - 2 + bob, 3, 3);
+    } else if (e.mode === 'turning') {
+      const p = Math.max(0, Math.min(1, e.turnP || 0));
+      const ty = sy - 8;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0,0,0,0.78)'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(cx, ty, 7.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#ffcf6a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, ty, 7.5, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#ffcf6a'; ctx.font = '700 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', cx, ty + 0.5);
+      ctx.restore();
     }
   }
 
@@ -872,5 +1069,5 @@ const Dungeon = (() => {
     ctx.restore();
   }
 
-  return { CONTAINERS, SECRET, generate, isDone, entitiesAt, canWalk, interactables, isLit, revealSecret, draw };
+  return { CONTAINERS, SECRET, generate, isDone, entitiesAt, canWalk, isOutside, hasLineOfSight, interactables, isLit, revealSecret, draw };
 })();

@@ -5,7 +5,8 @@ const Game = (() => {
   const SAVE_KEY = 'gravewell-save-v5';
   const VERSION = 5;
   const STEP_MS = 160;            // ms to walk one tile
-  const WANDER_RADIUS = 2;        // a foe walks at most this many tiles from where it started
+  const WANDER_RADIUS = 2;        // a wandering foe walks at most this many tiles from its home tile
+  const FOE_FLEE_DAZE_MS = 1700;  // foes do not move or watch for this long after the hero flees a fight
   const CORPSE_KEEP = 4;          // a dead foe's body is removed once the hero is more than this many tiles off
   const CONTAINER_PROMPTS = {
     crate: 'Search the crate', barrel: 'Search the barrel',
@@ -16,6 +17,7 @@ const Game = (() => {
   let screen = 'title';
   let pending = null;             // battle input waiting for a key or click
   let modal = null;               // open modal box { key, click }
+  let foeGrace = 0;               // ms left in which foes are dazed after a flee
   let av = { x: 0, y: 0, moving: false, tx: 0, ty: 0, acc: 0, lock: 0 };
   const held = {};
   let toastTimer = null, lastPrompt = null, hudClock = 0, lastTs = 0, rafOn = false;
@@ -329,6 +331,7 @@ const Game = (() => {
     Dungeon.revealSecret(state.map, state);
     const lootAdded = ensureChestLoot(state.floor);
     state.darkClock = 0;
+    foeGrace = 0;
     if (!Dungeon.canWalk(state.map, state, state.px, state.py)) { state.px = state.map.start.x; state.py = state.map.start.y; }
     resetAvatar(150);
     show('game');
@@ -383,6 +386,7 @@ const Game = (() => {
     state.px = state.map.start.x; state.py = state.map.start.y;
     state.facing = 'down';
     state.darkClock = 0;
+    foeGrace = 0;
     for (const m of state.party) { m.guard = false; m.cd = {}; m.once = {}; }
     // dead or gone followers are gone for good
     state.party = state.party.filter(m => m.isLeader || (m.alive && !m.gone));
@@ -405,7 +409,10 @@ const Game = (() => {
   function renderHud() {
     if (!state || !$('floor-label')) return;
     const L = state.party[0];
-    $('floor-label').innerHTML = `${state.map.name} <span>${state.map.sub}</span>`;
+    const outside = state.map.outdoorName && Dungeon.isOutside(state.map, state.px, state.py);
+    $('floor-label').innerHTML = outside
+      ? `${state.map.outdoorName} <span>${state.map.name} — ${state.map.sub}</span>`
+      : `${state.map.name} <span>${state.map.sub}</span>`;
     $('coin-tag').textContent = `Coins ${state.coins}`;
     const tp = Math.max(0, Math.min(100, (state.torch / TORCH_STEPS) * 100));
     $('torch-block').innerHTML =
@@ -495,6 +502,15 @@ const Game = (() => {
 
   function onEnterTile() {
     state.steps++;
+    /* A hunting foe never steps onto the hero's tile, but the hero can round a corner into one. */
+    for (const e of Dungeon.entitiesAt(state.map, state.px, state.py)) {
+      if ((e.type === 'enemy' || e.type === 'boss') && !Dungeon.isDone(state, state.floor, e)) { startCombat(e); return; }
+    }
+    /* Stepping through the gate into the castle for the first time on this floor. */
+    if (state.map.outdoorName && !Dungeon.isOutside(state.map, state.px, state.py) && !state.flags['inside_' + state.floor]) {
+      state.flags['inside_' + state.floor] = true;
+      toast('<b>You step inside the Gaol.</b> Foes walk these halls. Watch which way they face.', 4200);
+    }
     /* Bodies lie where foes fell; they are gone once the hero has moved on. */
     for (const k in state.corpses) {
       const c = state.corpses[k];
@@ -572,28 +588,157 @@ const Game = (() => {
     renderHud();
   }
 
-  /* Foes pace around in a small area near where they started, so the hero cannot run straight past them.
-     Each step is one tile in a random free direction, never more than WANDER_RADIUS tiles from home. */
-  function wanderTick(dt) {
+  /* ---------------------------------------------------------------- */
+  /* Foes: watching, slow turns and the hunt                           */
+  /* ---------------------------------------------------------------- */
+  /* A wandering foe paces around its home tile, never more than WANDER_RADIUS tiles away. It sees the
+     hero FOE_SIGHT tiles ahead in a 90-degree cone when no wall blocks the view, and it senses the hero
+     within FOE_SENSE tiles from any side. A foe that only senses the hero behind its back turns around
+     slowly and loses the hero if the hero leaves its sense range first. A foe that sees the hero, or
+     finishes turning, hunts the hero across the castle until it reaches the hero or the hero reaches
+     the outside yard, where no foe may go. A foe that loses the hero goes back to its home tile. */
+  function dirIndex(dx, dy) {
+    return dy < 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;      // FOE_DIRS: up, down, left, right
+  }
+  function foeInit(e) {
+    /* The first facing comes from the tile, so the same floor always starts the same way. */
+    e.face = (((e.x * 7 + e.y * 13) % 4) + 4) % 4;
+    e.home = { x: e.x, y: e.y };
+    e.mode = 'wander';
+    e.paceIn = 500 + Math.random() * 1200;
+    e.turnMs = 0; e.turnP = 0;
+  }
+  function foeSeesHero(map, e, dx, dy) {
+    const f = FOE_DIRS[e.face];
+    const fwd = dx * f[0] + dy * f[1];              // tiles ahead along the way the foe faces
+    const lat = Math.abs(dy * f[0] - dx * f[1]);    // tiles to the side of that line
+    if (fwd < 1 || fwd > FOE_SIGHT || lat > fwd) return false;
+    return Dungeon.hasLineOfSight(map, e.x, e.y, state.px, state.py);
+  }
+  function foeStep(e, nx, ny) {
+    e.fromX = e.x; e.fromY = e.y;
+    e.face = dirIndex(nx - e.x, ny - e.y);
+    e.x = nx; e.y = ny;
+    e.moveAt = performance.now();
+  }
+  /* First step of the shortest path from a foe to a tile. It goes only through the castle: a foe can
+     never enter the outside yard or the path to the gate. Returns [dx, dy] or null when no way exists. */
+  function foeNextStep(fromX, fromY, toX, toY) {
+    const map = state.map, w = map.w, h = map.h;
+    if (fromX === toX && fromY === toY) return null;
+    const prev = new Int32Array(w * h).fill(-1);
+    const startI = fromY * w + fromX, goalI = toY * w + toX;
+    prev[startI] = startI;
+    const q = [startI];
+    let found = false;
+    for (let qi = 0; qi < q.length && !found; qi++) {
+      const c = q[qi], cx = c % w, cy = (c / w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const ni = ny * w + nx;
+        if (prev[ni] >= 0) continue;
+        if (nx === toX && ny === toY) { prev[ni] = c; found = true; break; }
+        if (nx === state.px && ny === state.py) continue;        // never walk over the hero by accident
+        if (Dungeon.isOutside(map, nx, ny)) continue;            // the yard is safe
+        if (!Dungeon.canWalk(map, state, nx, ny)) continue;
+        prev[ni] = c; q.push(ni);
+      }
+    }
+    if (!found) return null;
+    let cur = goalI;
+    while (prev[cur] !== startI) cur = prev[cur];
+    return [cur % w - fromX, ((cur / w) | 0) - fromY];
+  }
+
+  function foeTick(dt) {
+    if (foeGrace > 0) { foeGrace -= dt; return; }
     const map = state.map, fi = state.floor;
+    const heroOutside = Dungeon.isOutside(map, state.px, state.py);
     for (const e of map.entities) {
       if (e.type !== 'enemy' || state.cleared[fi + ':' + e.id]) continue;
-      if (!e.home) e.home = { x: e.x, y: e.y };
-      if (e.paceIn === undefined) e.paceIn = 400 + Math.random() * 1200;   // stagger the first steps
+      if (e.face === undefined) foeInit(e);
+      const dx = state.px - e.x, dy = state.py - e.y;
+      const dist = Math.max(Math.abs(dx), Math.abs(dy));
+      const seen = !heroOutside && foeSeesHero(map, e, dx, dy);
+      const sensed = !heroOutside && dist <= FOE_SENSE;
+
+      if (e.mode === 'hunt') {
+        if (heroOutside) { e.mode = 'return'; e.turnP = 0; e.paceIn = 100; continue; }
+        /* The foe attacks as soon as it stands next to the hero. */
+        if (Math.abs(dx) + Math.abs(dy) <= 1) {
+          e.face = dirIndex(dx, dy);
+          startCombat(e);
+          if (screen !== 'game') return;
+          continue;
+        }
+        e.paceIn -= dt;
+        if (e.paceIn > 0) continue;
+        e.paceIn = FOE_CHASE_MS + Math.random() * 70;
+        const step = foeNextStep(e.x, e.y, state.px, state.py);
+        if (!step) continue;
+        const nx = e.x + step[0], ny = e.y + step[1];
+        if (nx === state.px && ny === state.py) {
+          startCombat(e);
+          if (screen !== 'game') return;
+          continue;
+        }
+        if (av.moving && nx === av.tx && ny === av.ty) { e.paceIn = 50; continue; }
+        foeStep(e, nx, ny);
+        continue;
+      }
+
+      /* Not hunting yet: look for the hero. */
+      if (seen) { e.mode = 'hunt'; e.turnP = 0; e.turnMs = 0; e.paceIn = Math.min(e.paceIn, 140 + Math.random() * 80); continue; }
+      if (sensed) {
+        const want = dirIndex(dx, dy);
+        if (e.mode !== 'turning') { e.mode = 'turning'; e.turnDir = want; e.turnMs = 0; e.turnP = 0; }
+        else if (want !== e.turnDir) { e.turnDir = want; e.turnMs = 0; }    // the hero circled it: the turn starts again
+        e.turnMs += dt;
+        e.turnP = Math.min(1, e.turnMs / FOE_TURN_MS);
+        if (e.turnMs >= FOE_TURN_MS) {
+          e.face = e.turnDir; e.mode = 'hunt'; e.turnP = 0; e.paceIn = 150 + Math.random() * 60;
+        }
+        continue;
+      }
+      if (e.mode === 'turning') {
+        /* The hero got out of range before the foe finished turning. */
+        e.turnP = 0; e.turnMs = 0;
+        e.mode = e.home && (e.x !== e.home.x || e.y !== e.home.y) ? 'return' : 'wander';
+        e.paceIn = 300;
+        continue;
+      }
+
+      if (e.mode === 'return') {
+        if (e.x === e.home.x && e.y === e.home.y) { e.mode = 'wander'; e.paceIn = 300 + Math.random() * 700; continue; }
+        e.paceIn -= dt;
+        if (e.paceIn > 0) continue;
+        e.paceIn = 420 + Math.random() * 160;
+        const step = foeNextStep(e.x, e.y, e.home.x, e.home.y);
+        if (!step) { e.mode = 'wander'; e.home = { x: e.x, y: e.y }; continue; }
+        const nx = e.x + step[0], ny = e.y + step[1];
+        if (av.moving && nx === av.tx && ny === av.ty) { e.paceIn = 60; continue; }
+        if (Dungeon.isOutside(map, nx, ny)) continue;
+        foeStep(e, nx, ny);
+        continue;
+      }
+
+      /* Wandering: pace around home. Each step is one tile in a random free direction. */
       e.paceIn -= dt;
       if (e.paceIn > 0) continue;
       e.paceIn = 900 + Math.random() * 1500;
       if (Math.random() < 0.3) continue;                    // a pause in the pacing
       const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
       for (let i = dirs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = dirs[i]; dirs[i] = dirs[j]; dirs[j] = t; }
-      for (const [dx, dy] of dirs) {
-        const nx = e.x + dx, ny = e.y + dy;
+      for (const [ddx, ddy] of dirs) {
+        const nx = e.x + ddx, ny = e.y + ddy;
         if (Math.max(Math.abs(nx - e.home.x), Math.abs(ny - e.home.y)) > WANDER_RADIUS) continue;
+        if (Dungeon.isOutside(map, nx, ny)) continue;
         if (!Dungeon.canWalk(map, state, nx, ny)) continue;
         if (Dungeon.entitiesAt(map, nx, ny).length) continue;  // keep doorways, stairs and other things clear
         if (nx === state.px && ny === state.py) continue;
         if (av.moving && nx === av.tx && ny === av.ty) continue;
-        e.fromX = e.x; e.fromY = e.y; e.x = nx; e.y = ny; e.moveAt = performance.now();
+        foeStep(e, nx, ny);
         break;
       }
     }
@@ -602,7 +747,8 @@ const Game = (() => {
   function update(dt) {
     if (!state || screen !== 'game' || modal || pending) return;
     if (av.lock > 0) { av.lock -= dt; return; }
-    wanderTick(dt);
+    foeTick(dt);
+    if (screen !== 'game') return;
     if (av.moving) {
       av.acc += dt;
       const dx = av.tx - state.px, dy = av.ty - state.py;
@@ -613,6 +759,7 @@ const Game = (() => {
         state.px = av.tx; state.py = av.ty;
         av.x = state.px; av.y = state.py;
         onEnterTile();
+        if (screen !== 'game') return;
       }
       return;
     }
@@ -1304,6 +1451,7 @@ const Game = (() => {
       }
       checkDarkGift();
       saveGame();
+      foeGrace = FOE_FLEE_DAZE_MS;        // the foe is dazed for a moment: time to get away
       show('game');
       av.lock = 460;
       updatePrompt(); renderHud();
