@@ -743,12 +743,12 @@ const HELP_HTML = `
   <p>Fights are turn-based. Your party acts first, then the enemy. Each enemy is made of body parts. Pick a part to strike. Limbs cut easily when you aim at them:</p>
   <ul>
     <li><b>Torso</b> — the main health. Reduce it to zero to kill.</li>
-    <li><b>Head</b> — a blow aimed at the head misses 40% of the time, but destroying it kills at once. <b>Not for the walking dead:</b> a ghoul, a drowned pilgrim or a skeleton keeps fighting without its head. It only loses its Bite, so once its arms are gone it can only tackle.</li>
-    <li><b>Arms</b> — sever one to weaken its arm blows (20% weaker). Bites, tackles and charges are not weakened. Sever both and it cannot grab. An armless foe bites or <b>tackles</b> you with its whole body. For hounds these are the front legs.</li>
+    <li><b>Head</b> — a blow aimed at the head misses 40% of the time, but destroying it kills at once. <b>Not for the walking dead:</b> a ghoul, a drowned pilgrim or a skeleton keeps fighting without its head. It loses its Bite. Cut off both its arms as well and it falls apart and dies.</li>
+    <li><b>Arms</b> — sever one to weaken its arm blows (20% weaker). Bites, tackles and charges are not weakened. Sever both and it cannot grab. An armless foe with its head still on bites or <b>tackles</b> you with its whole body. A headless foe with no arms falls apart and dies. For hounds these are the front legs.</li>
     <li><b>Legs</b> — sever them to bring the enemy down. Blows on the torso then do 25% more damage, and it cannot build up a lunge charge.</li>
   </ul>
   <p><b>Rusted gear.</b> Every humanoid foe with arms carries a weapon: guards, ghouls, pilgrims, skeletons, knights and bosses. Beasts, fungal things and hidden bosses carry none. The weapon is chosen at random for each foe: an arming sword and shield, a spear, a claymore, a battle axe, or a pair of hand axes. The foe fights with its normal strength. When it falls, it may drop its weapon (a boss that carries one always drops it), and armored foes may drop a rusted armor piece. Rusted gear is poor: a rusted weapon does only 3-4 damage (less than your starting blade's 5), and rusted armor breaks after a few blows. Give rusted weapons to an unarmed follower, or sell them to the Vale Merchant for 1 coin each.</p>
-  <p><b>Hounds.</b> A four-legged beast that loses both front legs tries to crawl away: it gets away on 35% of its turns. If its hind legs are gone too, it cannot retreat and can only bite (or tackle, if its head is gone as well).</p>
+  <p><b>Hounds.</b> A four-legged beast that loses both front legs tries to crawl away: it gets away on 35% of its turns. If its hind legs are gone too, it cannot retreat and can only bite. A hound dies when its head is destroyed.</p>
   <p><b>Charged attacks.</b> Hounds, knights and big enemies take <b>three turns</b> to build up a special attack. Watch the warning and the charge counter. When the attack lands:</p>
   <ul>
     <li><b>Guard</b> blocks it for certain: the charge breaks and only grazes you for 1.</li>

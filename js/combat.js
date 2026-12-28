@@ -135,7 +135,8 @@ const Combat = (() => {
       sfx('charge');
       return;
     }
-    /* Without arms a foe can only bite, or tackle with its whole body. */
+    /* Without arms a foe can only bite, or tackle with its whole body. A foe with no head and no
+       arms has already fallen apart, so it never gets here. */
     const avail = armless
       ? en.moves.filter(m => m.noArms && (!m.bite || en.head > 0))
       : en.moves.filter(m => !m.noArms && !(m.heal && en.torso >= en.torsoMax));
@@ -233,6 +234,16 @@ const Combat = (() => {
     log(`${en.name} falls!`);
   }
 
+  /* A foe with no head and no arms has nothing left to fight with. Most foes die when the head is
+     destroyed; the walking dead keep moving until both arms are gone too, and then they fall apart.
+     Logs `line` and kills the foe when that happens. Returns true when the foe fell. */
+  function killFallsApart(en, line) {
+    if (!(en.head <= 0 && en.armL <= 0 && en.armR <= 0)) return false;
+    log(line);
+    killEnemy(en);
+    return true;
+  }
+
   /* A foe roars in fury when its torso is badly hurt OR half its head is gone. */
   function maybeEnrage(en, def) {
     if (!def.enrageAt || en.enraged) return;
@@ -266,8 +277,11 @@ const Combat = (() => {
       if (en.head <= 0) {
         en.head = 0;
         if (i >= 0) BattleScene.sever('e', i, 'head');
-        if (def.undead) log(`${en.name}'s head is destroyed — but it keeps moving!`);
-        else { log(`${en.name}'s head is destroyed!`); killEnemy(en); }
+        if (def.undead) {
+          /* The walking dead keep fighting without a head, unless both arms are gone too. */
+          if (!killFallsApart(en, `${en.name}'s head is destroyed — with no arms left, it falls apart!`))
+            log(`${en.name}'s head is destroyed — but it keeps moving!`);
+        } else { log(`${en.name}'s head is destroyed!`); killEnemy(en); }
       } else maybeEnrage(en, def);
       return;
     }
@@ -278,8 +292,11 @@ const Combat = (() => {
         en[part] = 0;
         log(`${en.name}'s ${names[part].toLowerCase()} is severed!`);
         if (i >= 0) BattleScene.sever('e', i, part);
-        if (en.armL <= 0 && en.armR <= 0) log(`${en.name} has no arms left.`);
-        breakChargeIf(en);
+        if (en.armL <= 0 && en.armR <= 0) {
+          if (!killFallsApart(en, `${en.name} has no head and no arms left. It falls apart!`))
+            log(`${en.name} has no arms left.`);
+        }
+        if (en.alive) breakChargeIf(en);
       }
       return;
     }
