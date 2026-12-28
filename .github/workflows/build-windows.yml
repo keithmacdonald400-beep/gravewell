@@ -69,7 +69,7 @@ jobs:
             dist/*.zip
             dist/latest.yml
             dist/*.blockmap
-          if-no-files-found: warning
+          if-no-files-found: error
 
   smoke:
     needs: build
