@@ -502,10 +502,6 @@ const Game = (() => {
 
   function onEnterTile() {
     state.steps++;
-    /* A hunting foe never steps onto the hero's tile, but the hero can round a corner into one. */
-    for (const e of Dungeon.entitiesAt(state.map, state.px, state.py)) {
-      if ((e.type === 'enemy' || e.type === 'boss') && !Dungeon.isDone(state, state.floor, e)) { startCombat(e); return; }
-    }
     /* Stepping through the gate into the castle for the first time on this floor. */
     if (state.map.outdoorName && !Dungeon.isOutside(state.map, state.px, state.py) && !state.flags['inside_' + state.floor]) {
       state.flags['inside_' + state.floor] = true;
@@ -596,7 +592,8 @@ const Game = (() => {
      within FOE_SENSE tiles from any side. A foe that only senses the hero behind its back turns around
      slowly and loses the hero if the hero leaves its sense range first. A foe that sees the hero, or
      finishes turning, hunts the hero across the castle until it reaches the hero or the hero reaches
-     the outside yard, where no foe may go. A foe that loses the hero goes back to its home tile. */
+     the outside yard, where no foe may go. A foe that loses the hero goes back to its home tile.
+     A boss holds its room: it wakes to fight when it sees the hero or the hero comes within reach. */
   function dirIndex(dx, dy) {
     return dy < 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;      // FOE_DIRS: up, down, left, right
   }
@@ -656,35 +653,50 @@ const Game = (() => {
     const map = state.map, fi = state.floor;
     const heroOutside = Dungeon.isOutside(map, state.px, state.py);
     for (const e of map.entities) {
-      if (e.type !== 'enemy' || state.cleared[fi + ':' + e.id]) continue;
+      const boss = e.type === 'boss';
+      if ((e.type !== 'enemy' && !boss) || state.cleared[fi + ':' + e.id]) continue;
       if (e.face === undefined) foeInit(e);
       const dx = state.px - e.x, dy = state.py - e.y;
       const dist = Math.max(Math.abs(dx), Math.abs(dy));
       const seen = !heroOutside && foeSeesHero(map, e, dx, dy);
       const sensed = !heroOutside && dist <= FOE_SENSE;
 
-      if (e.mode === 'hunt') {
-        if (heroOutside) { e.mode = 'return'; e.turnP = 0; e.paceIn = 100; continue; }
-        /* The foe attacks as soon as it stands next to the hero. */
-        if (Math.abs(dx) + Math.abs(dy) <= 1) {
+      /* A boss holds its room. It wakes when it sees the hero or when the hero comes within
+         FOE_SENSE tiles, turns to face the hero, and strikes after a short beat. It never chases,
+         and it settles again once the hero is out of its sight and out of range. */
+      if (boss) {
+        if (e.mode === 'hunt') {
+          if (heroOutside || !(seen || sensed)) { e.mode = 'wander'; continue; }
           e.face = dirIndex(dx, dy);
+          e.paceIn -= dt;
+          if (e.paceIn > 0) continue;
           startCombat(e);
           if (screen !== 'game') return;
           continue;
         }
+        if (seen || sensed) { e.mode = 'hunt'; e.face = dirIndex(dx, dy); e.paceIn = 320 + Math.random() * 80; }
+        continue;
+      }
+
+      if (e.mode === 'hunt') {
+        if (heroOutside) { e.mode = 'return'; e.turnP = 0; e.paceIn = 100; continue; }
+        const adjacent = Math.abs(dx) + Math.abs(dy) <= 1;
+        if (adjacent) e.face = dirIndex(dx, dy);
         e.paceIn -= dt;
         if (e.paceIn > 0) continue;
+        /* The blow falls when the foe's pace runs out, so a foe that just noticed the hero gives a beat first. */
+        if (adjacent) {
+          startCombat(e);
+          if (screen !== 'game') return;
+          continue;
+        }
         e.paceIn = FOE_CHASE_MS + Math.random() * 70;
         const step = foeNextStep(e.x, e.y, state.px, state.py);
         if (!step) continue;
         const nx = e.x + step[0], ny = e.y + step[1];
-        if (nx === state.px && ny === state.py) {
-          startCombat(e);
-          if (screen !== 'game') return;
-          continue;
-        }
         if (av.moving && nx === av.tx && ny === av.ty) { e.paceIn = 50; continue; }
         foeStep(e, nx, ny);
+        if (Math.abs(state.px - nx) + Math.abs(state.py - ny) <= 1) e.paceIn = 90;   // reached the hero: a short beat, then the blow
         continue;
       }
 
@@ -718,7 +730,7 @@ const Game = (() => {
         if (!step) { e.mode = 'wander'; e.home = { x: e.x, y: e.y }; continue; }
         const nx = e.x + step[0], ny = e.y + step[1];
         if (av.moving && nx === av.tx && ny === av.ty) { e.paceIn = 60; continue; }
-        if (Dungeon.isOutside(map, nx, ny)) continue;
+        if (Dungeon.entitiesAt(map, nx, ny).length) { e.paceIn = 320 + Math.random() * 280; continue; }   // someone stands there: wait a moment
         foeStep(e, nx, ny);
         continue;
       }
