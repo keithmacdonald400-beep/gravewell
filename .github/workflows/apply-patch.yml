@@ -1,0 +1,38 @@
+name: Apply release patch
+
+on:
+  push:
+    branches: ["release-1.2.2"]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: release-1.2.2
+
+      - name: Apply the 1.2.2 patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in 00 01 02 03 04 05; do
+            if [ ! -f "scripts/patch-$p.b64" ]; then
+              echo "Patch part $p is not on the branch yet. Nothing to do."
+              exit 0
+            fi
+          done
+          cat scripts/patch-00.b64 scripts/patch-01.b64 scripts/patch-02.b64 scripts/patch-03.b64 scripts/patch-04.b64 scripts/patch-05.b64 | gunzip > "$RUNNER_TEMP/release.patch"
+          git apply --check "$RUNNER_TEMP/release.patch"
+          git apply --index "$RUNNER_TEMP/release.patch"
+          git rm -q scripts/patch-00.b64 scripts/patch-01.b64 scripts/patch-02.b64 scripts/patch-03.b64 scripts/patch-04.b64 scripts/patch-05.b64 .github/workflows/apply-patch.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Release 1.2.2: headless armless foes fall apart, help text fix"
+          git push origin HEAD:release-1.2.2
+          git log --oneline -3
+          git diff --stat HEAD~1 HEAD
